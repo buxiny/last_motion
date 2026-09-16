@@ -1,0 +1,1 @@
+DOMAIN = "last_motion"
