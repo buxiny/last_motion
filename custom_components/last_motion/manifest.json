@@ -1,0 +1,8 @@
+{
+  "domain": "last_motion",
+  "name": "Last Motion Sensor",
+  "version": "1.0.0",
+  "codeowners": ["@your_name"],
+  "requirements": [],
+  "iot_class": "local_polling"
+}
