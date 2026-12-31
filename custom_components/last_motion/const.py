@@ -12,18 +12,13 @@ PLATFORMS: list[str] = ["sensor"]
 
 # 配置选项键名
 CONF_SHORT_NAMES = "short_names"
-CONF_DISPLAY_COUNT = "display_count"
-CONF_SEPARATOR = "separator"
 CONF_INCLUDE_OCCUPANCY = "include_occupancy"
 
 # 默认配置值
 DEFAULT_NAME = "最后触感"
-DEFAULT_DISPLAY_COUNT = 3
-DEFAULT_SEPARATOR = " · "
 DEFAULT_INCLUDE_OCCUPANCY = True
 
 # 边界与限制常量
-MAX_DISPLAY_COUNT = 10
 MAX_HISTORY_LENGTH = 20
 MAX_STATE_LENGTH = 255
 

@@ -15,16 +15,11 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_DISPLAY_COUNT,
     CONF_INCLUDE_OCCUPANCY,
-    CONF_SEPARATOR,
     CONF_SHORT_NAMES,
-    DEFAULT_DISPLAY_COUNT,
     DEFAULT_INCLUDE_OCCUPANCY,
     DEFAULT_NAME,
-    DEFAULT_SEPARATOR,
     DOMAIN,
-    MAX_DISPLAY_COUNT,
     MAX_HISTORY_LENGTH,
     MAX_STATE_LENGTH,
     get_allowed_device_classes,
@@ -89,22 +84,6 @@ class LastMotionSensor(RestoreEntity, SensorEntity):
             for k, v in raw.items()
             if isinstance(k, str) and isinstance(v, str) and v.strip()
         }
-
-    @property
-    def _display_count(self) -> int:
-        """读取卡片主状态中同时显示的最近触发名称数量。"""
-        raw = self._entry.options.get(CONF_DISPLAY_COUNT, DEFAULT_DISPLAY_COUNT)
-        try:
-            count = int(raw)
-        except (TypeError, ValueError):
-            return DEFAULT_DISPLAY_COUNT
-        return max(1, min(MAX_DISPLAY_COUNT, count))
-
-    @property
-    def _separator(self) -> str:
-        """读取多个名称之间的连接分隔符。"""
-        raw = self._entry.options.get(CONF_SEPARATOR, DEFAULT_SEPARATOR)
-        return DEFAULT_SEPARATOR if raw is None else str(raw)
 
     @property
     def _include_occupancy(self) -> bool:
@@ -247,28 +226,15 @@ class LastMotionSensor(RestoreEntity, SensorEntity):
 
     @property
     def native_value(self) -> str:
-        """返回拼接后的最近触发传感器简称列表，受 255 字符长度安全保护。"""
+        """返回最后一个触发传感器的单个简称（受 255 字符长度安全保护）。"""
         if not self._history:
             return "尚未触发"
 
-        display_names = [
-            self._get_display_name(item["entity_id"], item.get("raw_name"))
-            for item in self._history[: self._display_count]
-        ]
-
-        separator = self._separator
-        joined = separator.join(display_names)
-        if len(joined) <= MAX_STATE_LENGTH:
-            return joined
-
-        # 优先减少显示条数以保持名称完整性
-        while len(display_names) > 1:
-            display_names.pop()
-            candidate = separator.join(display_names)
-            if len(candidate) <= MAX_STATE_LENGTH:
-                return candidate
-
-        return joined[: MAX_STATE_LENGTH - 1] + "…"
+        latest = self._history[0]
+        name = self._get_display_name(latest["entity_id"], latest.get("raw_name"))
+        if len(name) > MAX_STATE_LENGTH:
+            return name[: MAX_STATE_LENGTH - 1] + "…"
+        return name
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

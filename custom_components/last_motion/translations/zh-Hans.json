@@ -3,10 +3,8 @@
     "step": {
       "user": {
         "title": "添加最后触感追踪",
-        "description": "配置卡片中“最后触感”的显示数量、分隔符以及监听的人体感应器类型。添加后可在“集成 - 已配置 -> 配置”中为各人体感应器设置简称。",
+        "description": "配置要监听的人体感应器类型。添加后可在“集成 - 已配置 -> 配置”中为各人体感应器设置简称，以便在历史趋势图卡色条中显示更多名称。",
         "data": {
-          "display_count": "显示最近触发数量",
-          "separator": "名称分隔符",
           "include_occupancy": "同时监听人在/占用传感器（occupancy / presence）"
         }
       }
@@ -19,10 +17,8 @@
     "step": {
       "init": {
         "title": "配置最后触感与人体感应器简称",
-        "description": "共发现 {sensor_count} 个人体感应器。为人体感应器设置简称后，卡片中可显示更多触发名称；留空则使用默认名称。",
+        "description": "共发现 {sensor_count} 个人体感应器。为各人体感应器设置简短名称（建议 1~2 字），以便在历史趋势图卡色条中显示更多名称；留空则使用默认名称。",
         "data": {
-          "display_count": "显示最近触发数量",
-          "separator": "名称分隔符",
           "include_occupancy": "同时监听人在/占用传感器（occupancy / presence）"
         }
       }

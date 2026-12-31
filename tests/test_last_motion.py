@@ -192,9 +192,7 @@ _install_stubs()
 
 from custom_components.last_motion.config_flow import LastMotionOptionsFlow
 from custom_components.last_motion.const import (
-    CONF_DISPLAY_COUNT,
     CONF_INCLUDE_OCCUPANCY,
-    CONF_SEPARATOR,
     CONF_SHORT_NAMES,
     MAX_STATE_LENGTH,
 )
@@ -330,7 +328,7 @@ class TestLastMotionSensor(unittest.TestCase):
     def test_sync_callback_and_transition_filtering(self):
         """验证监听器为同步函数，且仅在 off -> on 跃迁时触发。"""
         hass = self._make_hass()
-        entry = ConfigEntry(options={CONF_DISPLAY_COUNT: 3})
+        entry = ConfigEntry(options={})
         sensor = LastMotionSensor(hass, entry)
 
         self.assertFalse(inspect.iscoroutinefunction(sensor._handle_state_changed))
@@ -387,19 +385,21 @@ class TestLastMotionSensor(unittest.TestCase):
         sensor_off._handle_state_changed(FakeEvent(pres_off, pres_on))
         self.assertEqual(sensor_off.native_value, "尚未触发")
 
-        # 开启时应响应 occupancy 与 presence
+        # 开启时应响应 occupancy 与 presence，主状态仅显示最新单个名称
         sensor_on = LastMotionSensor(hass, ConfigEntry(options={CONF_INCLUDE_OCCUPANCY: True}))
         sensor_on._handle_state_changed(FakeEvent(occ_off, occ_on))
         sensor_on._handle_state_changed(FakeEvent(pres_off, pres_on))
-        self.assertEqual(sensor_on.native_value, "卫生间人在传感器 · 厨房毫米波存在传感器")
+        self.assertEqual(sensor_on.native_value, "卫生间人在传感器")
+        self.assertEqual(
+            sensor_on.extra_state_attributes["recent_motions"],
+            ["卫生间人在传感器", "厨房毫米波存在传感器"],
+        )
 
     def test_short_names_dedup_and_length_protection(self):
-        """验证简称映射、多条拼接、重复置顶去重与 255 字符长度保护。"""
+        """验证简称映射、主状态单值显示、历史去重置顶与 255 字符长度保护。"""
         hass = self._make_hass()
         entry = ConfigEntry(
             options={
-                CONF_DISPLAY_COUNT: 3,
-                CONF_SEPARATOR: " / ",
                 CONF_INCLUDE_OCCUPANCY: True,
                 CONF_SHORT_NAMES: {
                     "binary_sensor.living_room_motion": "客",
@@ -420,18 +420,18 @@ class TestLastMotionSensor(unittest.TestCase):
         sensor._handle_state_changed(FakeEvent(m_off, m_on))
         sensor._handle_state_changed(FakeEvent(k_off, k_on))
         sensor._handle_state_changed(FakeEvent(b_off, b_on))
-        self.assertEqual(sensor.native_value, "卫 / 厨 / 客")
+        self.assertEqual(sensor.native_value, "卫")
+        self.assertEqual(sensor.extra_state_attributes["recent_motions"], ["卫", "厨", "客"])
         self.assertEqual(sensor.extra_state_attributes["short_names_count"], 3)
 
         # 重复触发客厅传感器时应置顶去重，不重复出现
         sensor._handle_state_changed(FakeEvent(m_off, m_on))
-        self.assertEqual(sensor.native_value, "客 / 卫 / 厨")
+        self.assertEqual(sensor.native_value, "客")
+        self.assertEqual(sensor.extra_state_attributes["recent_motions"], ["客", "卫", "厨"])
 
         # 超长名称安全截断保护
         long_entry = ConfigEntry(
             options={
-                CONF_DISPLAY_COUNT: 2,
-                CONF_SEPARATOR: " · ",
                 CONF_SHORT_NAMES: {
                     "binary_sensor.living_room_motion": "A" * 300,
                 },
@@ -447,7 +447,6 @@ class TestLastMotionSensor(unittest.TestCase):
         hass = self._make_hass()
         entry = ConfigEntry(
             options={
-                CONF_DISPLAY_COUNT: 2,
                 CONF_SHORT_NAMES: {
                     "binary_sensor.living_room_motion": "客厅",
                     "binary_sensor.kitchen_occupancy": "厨房",
@@ -459,7 +458,7 @@ class TestLastMotionSensor(unittest.TestCase):
         sensor_v2 = LastMotionSensor(hass, entry)
         sensor_v2._last_state_to_restore = FakeState(
             "sensor.last_motion",
-            "客厅 · 厨房",
+            "客厅",
             {
                 "last_triggered": "2026-12-31T14:00:00+08:00",
                 "recent_history": [
@@ -477,7 +476,8 @@ class TestLastMotionSensor(unittest.TestCase):
             },
         )
         asyncio.run(sensor_v2.async_added_to_hass())
-        self.assertEqual(sensor_v2.native_value, "客厅 · 厨房")
+        self.assertEqual(sensor_v2.native_value, "客厅")
+        self.assertEqual(sensor_v2.extra_state_attributes["recent_motions"], ["客厅", "厨房"])
         self.assertEqual(len(hass.bus.listeners), 1)
 
         # v1 旧版单条属性恢复
@@ -499,8 +499,6 @@ class TestLastMotionSensor(unittest.TestCase):
         hass = self._make_hass()
         entry = ConfigEntry(
             options={
-                CONF_DISPLAY_COUNT: 3,
-                CONF_SEPARATOR: " · ",
                 CONF_INCLUDE_OCCUPANCY: True,
                 CONF_SHORT_NAMES: {
                     "binary_sensor.living_room_motion": "客厅",
@@ -511,12 +509,14 @@ class TestLastMotionSensor(unittest.TestCase):
         flow = LastMotionOptionsFlow(entry)
         flow.hass = hass
 
-        # 首次展示表单应包含在线人体感应器及已配置但离线的实体，且不含门窗传感器
+        # 首次展示表单应包含在线人体感应器及已配置但离线的实体，且不含门窗传感器及已移除的旧字段
         form = asyncio.run(flow.async_step_init())
         self.assertEqual(form["type"], "form")
         self.assertEqual(form["description_placeholders"]["sensor_count"], "4")
 
         schema_keys = [k.schema for k in form["data_schema"].schema.keys()]
+        self.assertNotIn("display_count", schema_keys)
+        self.assertNotIn("separator", schema_keys)
         self.assertTrue(any("binary_sensor.living_room_motion" in k for k in schema_keys))
         self.assertTrue(any("binary_sensor.offline_motion" in k for k in schema_keys))
         self.assertFalse(any("binary_sensor.front_door" in k for k in schema_keys))
@@ -531,8 +531,6 @@ class TestLastMotionSensor(unittest.TestCase):
         result = asyncio.run(
             flow.async_step_init(
                 {
-                    CONF_DISPLAY_COUNT: 5,
-                    CONF_SEPARATOR: " | ",
                     CONF_INCLUDE_OCCUPANCY: True,
                     "客厅小米人体感应器 (binary_sensor.living_room_motion)": "   ",
                     "厨房毫米波存在传感器 (binary_sensor.kitchen_occupancy)": "厨",
@@ -542,8 +540,8 @@ class TestLastMotionSensor(unittest.TestCase):
             )
         )
         self.assertEqual(result["type"], "create_entry")
-        self.assertEqual(result["data"][CONF_DISPLAY_COUNT], 5)
-        self.assertEqual(result["data"][CONF_SEPARATOR], " | ")
+        self.assertNotIn("display_count", result["data"])
+        self.assertNotIn("separator", result["data"])
         self.assertEqual(
             result["data"][CONF_SHORT_NAMES],
             {
