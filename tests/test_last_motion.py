@@ -196,7 +196,11 @@ from custom_components.last_motion.const import (
     CONF_SHORT_NAMES,
     MAX_STATE_LENGTH,
 )
-from custom_components.last_motion.sensor import LastMotionSensor
+from custom_components.last_motion.sensor import (
+    LastMotionFullNameSensor,
+    LastMotionSensor,
+    async_setup_entry,
+)
 from homeassistant.config_entries import ConfigEntry
 
 
@@ -549,6 +553,63 @@ class TestLastMotionSensor(unittest.TestCase):
                 "binary_sensor.bath_presence": "卫",
             },
         )
+
+    def test_full_name_sensor_and_setup_entry(self):
+        """验证 LastMotionFullNameSensor 返回完整名称且 async_setup_entry 注册两个实体。"""
+        hass = self._make_hass()
+        entry = ConfigEntry(
+            options={
+                CONF_INCLUDE_OCCUPANCY: True,
+                CONF_SHORT_NAMES: {
+                    "binary_sensor.living_room_motion": "客",
+                },
+            }
+        )
+
+        added = []
+        asyncio.run(async_setup_entry(hass, entry, lambda entities: added.extend(entities)))
+        self.assertEqual(len(added), 2)
+        self.assertIsInstance(added[0], LastMotionSensor)
+        self.assertIsInstance(added[1], LastMotionFullNameSensor)
+
+        short_sensor, full_sensor = added
+        m_off = FakeState("binary_sensor.living_room_motion", "off", {"device_class": "motion"})
+        m_on = FakeState("binary_sensor.living_room_motion", "on", {"device_class": "motion"})
+
+        short_sensor._handle_state_changed(FakeEvent(m_off, m_on))
+        full_sensor._handle_state_changed(FakeEvent(m_off, m_on))
+
+        self.assertEqual(short_sensor.native_value, "客")
+        self.assertEqual(full_sensor.native_value, "客厅小米人体感应器")
+        self.assertNotEqual(short_sensor._attr_unique_id, full_sensor._attr_unique_id)
+        self.assertEqual(short_sensor.device_info, full_sensor.device_info)
+
+        # 验证完整名称实体也支持 RestoreEntity 恢复与 255 字符截断
+        full_restore = LastMotionFullNameSensor(hass, entry)
+        full_restore._last_state_to_restore = FakeState(
+            "sensor.last_motion_full_name",
+            "客厅小米人体感应器",
+            {
+                "last_triggered": "2026-12-31T15:00:00+08:00",
+                "source_entity": "binary_sensor.living_room_motion",
+                "device_info": "客厅小米人体感应器",
+            },
+        )
+        asyncio.run(full_restore.async_added_to_hass())
+        self.assertEqual(full_restore.native_value, "客厅小米人体感应器")
+
+        # 超长原始名称安全截断
+        long_raw = "长" * 300
+        long_full = LastMotionFullNameSensor(hass, entry)
+        long_full._history = [
+            {
+                "entity_id": "binary_sensor.missing_long",
+                "raw_name": long_raw,
+                "triggered_at": "2026-12-31T15:00:00+08:00",
+            }
+        ]
+        self.assertEqual(len(long_full.native_value), MAX_STATE_LENGTH)
+        self.assertTrue(long_full.native_value.endswith("…"))
 
 
 if __name__ == "__main__":

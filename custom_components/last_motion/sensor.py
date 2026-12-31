@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_INCLUDE_OCCUPANCY,
     CONF_SHORT_NAMES,
+    DEFAULT_FULL_NAME,
     DEFAULT_INCLUDE_OCCUPANCY,
     DEFAULT_NAME,
     DOMAIN,
@@ -54,18 +55,18 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """通过 ConfigEntry 初始化 LastMotionSensor 实体。"""
-    sensor = LastMotionSensor(hass, entry)
-    async_add_entities([sensor])
+    """通过 ConfigEntry 初始化简称与完整名称两个传感器实体。"""
+    async_add_entities([LastMotionSensor(hass, entry), LastMotionFullNameSensor(hass, entry)])
 
 
 class LastMotionSensor(RestoreEntity, SensorEntity):
-    """追踪最后触发的人体感应器，支持简称映射、多条展示与重启状态恢复。"""
+    """追踪最后触发的人体感应器，支持简称映射、重启状态恢复。"""
 
     _attr_unique_id = "last_motion_sensor_unique"
     _attr_name = DEFAULT_NAME
     _attr_icon = "mdi:motion-sensor"
     _attr_should_poll = False
+    _use_short_name: bool = True
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
@@ -209,6 +210,17 @@ class LastMotionSensor(RestoreEntity, SensorEntity):
         self._last_triggered = now
         self.async_write_ha_state()
 
+    def _get_full_name(
+        self,
+        entity_id: str,
+        fallback_raw_name: str | None = None,
+    ) -> str:
+        """获取传感器原始完整名称（忽略简称配置）。"""
+        raw_name = get_entity_raw_name(self.hass, entity_id)
+        if raw_name == entity_id and fallback_raw_name:
+            return fallback_raw_name
+        return raw_name
+
     def _get_display_name(
         self,
         entity_id: str,
@@ -219,19 +231,19 @@ class LastMotionSensor(RestoreEntity, SensorEntity):
         if short_name:
             return short_name
 
-        raw_name = get_entity_raw_name(self.hass, entity_id)
-        if raw_name == entity_id and fallback_raw_name:
-            return fallback_raw_name
-        return raw_name
+        return self._get_full_name(entity_id, fallback_raw_name)
 
     @property
     def native_value(self) -> str:
-        """返回最后一个触发传感器的单个简称（受 255 字符长度安全保护）。"""
+        """返回最后一个触发传感器的简称或完整名称（受 255 字符长度安全保护）。"""
         if not self._history:
             return "尚未触发"
 
         latest = self._history[0]
-        name = self._get_display_name(latest["entity_id"], latest.get("raw_name"))
+        if self._use_short_name:
+            name = self._get_display_name(latest["entity_id"], latest.get("raw_name"))
+        else:
+            name = self._get_full_name(latest["entity_id"], latest.get("raw_name"))
         if len(name) > MAX_STATE_LENGTH:
             return name[: MAX_STATE_LENGTH - 1] + "…"
         return name
@@ -279,3 +291,11 @@ class LastMotionSensor(RestoreEntity, SensorEntity):
             "model": "运动监测器",
             "name": "设备运动追踪",
         }
+
+
+class LastMotionFullNameSensor(LastMotionSensor):
+    """始终显示最后触发人体感应器原始完整名称的独立传感器实体。"""
+
+    _attr_unique_id = "last_motion_full_name_unique"
+    _attr_name = DEFAULT_FULL_NAME
+    _use_short_name: bool = False

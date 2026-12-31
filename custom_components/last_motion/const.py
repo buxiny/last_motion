@@ -16,6 +16,7 @@ CONF_INCLUDE_OCCUPANCY = "include_occupancy"
 
 # 默认配置值
 DEFAULT_NAME = "最后触感"
+DEFAULT_FULL_NAME = "最后触感完整名称"
 DEFAULT_INCLUDE_OCCUPANCY = True
 
 # 边界与限制常量

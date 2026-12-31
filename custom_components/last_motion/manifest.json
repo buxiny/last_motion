@@ -1,7 +1,7 @@
 {
   "domain": "last_motion",
   "name": "Last Motion Sensor",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "codeowners": ["@buxiny"],
   "config_flow": true,
   "documentation": "https://github.com/buxiny/last_motion",

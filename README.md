@@ -4,9 +4,10 @@
 
 在 Home Assistant 中实时追踪并显示最后被触发的人体感应器（Motion / Occupancy / Presence），支持在“集成 - 已配置”界面中为每个现有人体感应器设置**简称**（如 `餐`、`TV`、`廊`）。主状态始终只显示最后触发传感器的**单个简称**，既适合顶部徽章展示，也能让 `history-graph` 历史趋势图卡在较窄的色条内直接显示名称文字。
 
-## v2.1.0 主要优化与功能
+## v2.2.0 主要优化与功能
 
-- **单个简称主状态**：主状态仅输出最后触发感应器的单个简称（不再拼接多条名称），完美适配 `history-graph` 历史趋势图卡色条内嵌文字显示，并保持每个房间固定颜色。最近触发列表仍完整保留在 `recent_motions` 与 `recent_history` 属性中。
+- **双实体分离展示**：在原有“最后触感”实体（输出单个简称，适配 `history-graph` 色条内嵌文字显示）之外，新增独立的“最后触感完整名称”实体（`last_motion_full_name_unique`，始终输出原始完整名称，适配顶部 `heading` 徽章展示）。
+- **单个简称主状态**：主实体仅输出最后触发感应器的单个简称（不再拼接多条名称），保持每个房间固定颜色。最近触发列表仍完整保留在 `recent_motions` 与 `recent_history` 属性中。
 - **人体感应器简称配置（UI）**：通过 **设置 -> 设备与服务 -> 集成 - 已配置 -> Last Motion Sensor -> 配置**，自动扫描现有人体感应器，直接为每个传感器填写简称（建议 1~2 字；留空则恢复默认名称）。
 - **状态防误触发**：事件监听器为纯同步 `@callback`，仅在传感器状态从非 `on` 跃迁为 `on` 时记录，避免 HA 启动初始化（`None -> on`）或属性刷新（`on -> on`）造成误触发。
 - **重启状态恢复**：基于 `RestoreEntity` 持久化最近触发历史与时间戳，重启 Home Assistant 后不再重置为“尚未触发”，并兼容恢复旧版 v1.0.0 的 `source_entity`。
@@ -38,6 +39,38 @@ sensor:
 ```
 
 升级后会自动触发导入为 UI 集成（单实例去重），并保留原有实体 `unique_id` 与设备标识。导入完成后即可在 **集成 - 已配置** 界面中管理简称。
+
+## 实体说明与推荐卡片配置
+
+安装后在同一设备“设备运动追踪”下会生成两个实体：
+
+- **最后触感**（原实体）：状态为**单个简称**（如 `餐`、`TV`），推荐用于 `history-graph` 历史趋势图卡色条。
+- **最后触感完整名称**（新增实体）：状态为**原始完整名称**（如 `餐厅毫米波存在传感器`），推荐用于顶部 `heading` 徽章。
+
+推荐卡片配置示例（将 `entity` 替换为你的实际实体 ID）：
+
+```yaml
+  - type: heading
+    icon: ''
+    heading_style: title
+    badges:
+      - type: entity
+        show_state: true
+        show_icon: true
+        entity: sensor.zui_hou_hong_fa_wan_zheng_ming_cheng  # 使用“最后触感完整名称”
+        state_content:
+          - state
+          - last_updated
+        color: green
+        tap_action:
+          action: more-info
+  - type: history-graph
+    entities:
+      - entity: sensor.zui_hou_hong_fa_she_bei  # 使用“最后触感”（简称）
+        name: ├
+    hours_to_show: 0.5
+    logarithmic_scale: false
+```
 
 ## 实体属性说明
 
