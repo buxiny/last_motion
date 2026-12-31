@@ -1,0 +1,31 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Last Motion Sensor",
+        "description": "Configure how many recent triggers to show, the separator, and which sensor classes to monitor. After setup, you can set short names for each sensor in the integration options.",
+        "data": {
+          "display_count": "Number of recent motions to display",
+          "separator": "Name separator",
+          "include_occupancy": "Include occupancy and presence sensors"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Last Motion Sensor is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configure Last Motion & Short Names",
+        "description": "Found {sensor_count} motion sensors. Set short names to fit more triggered sensor names on your card; leave blank to use the default name.",
+        "data": {
+          "display_count": "Number of recent motions to display",
+          "separator": "Name separator",
+          "include_occupancy": "Include occupancy and presence sensors"
+        }
+      }
+    }
+  }
+}

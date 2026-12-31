@@ -1,8 +1,11 @@
 {
   "domain": "last_motion",
   "name": "Last Motion Sensor",
-  "version": "1.0.0",
-  "codeowners": ["@your_name"],
+  "version": "2.0.0",
+  "codeowners": ["@buxiny"],
+  "config_flow": true,
+  "documentation": "https://github.com/buxiny/LAST_MOTION",
+  "issue_tracker": "https://github.com/buxiny/LAST_MOTION/issues",
   "requirements": [],
-  "iot_class": "local_polling"
+  "iot_class": "local_push"
 }

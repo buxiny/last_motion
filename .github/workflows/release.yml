@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要发布的标签名（例如 v20261231_1500）"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出仓库完整历史与标签
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 创建或更新 GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            TARGET_TAG="$INPUT_TAG"
+          else
+            TARGET_TAG="${GITHUB_REF_NAME}"
+          fi
+
+          TAG_NOTE="$(git tag -l --format='%(contents)' "${TARGET_TAG}")"
+          if [ -z "$TAG_NOTE" ]; then
+            TAG_NOTE="$(git log -1 --pretty=%B "${TARGET_TAG}")"
+          fi
+
+          if gh release view "${TARGET_TAG}" >/dev/null 2>&1; then
+            gh release edit "${TARGET_TAG}" --title "${TARGET_TAG}" --notes "$TAG_NOTE" --latest
+          else
+            gh release create "${TARGET_TAG}" --title "${TARGET_TAG}" --notes "$TAG_NOTE" --latest
+          fi

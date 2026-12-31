@@ -1,22 +1,50 @@
+# Last Motion Sensor（最后触感）
 
+在 Home Assistant 中实时追踪并显示最后被触发的人体感应器（Motion / Occupancy / Presence），支持在“集成 - 已配置”界面中为每个现有人体感应器设置**简称**，让卡片中的“最后触感”能够显示更多触发名称。
 
-# 简介
+## v2.0.0 主要优化与新功能
 
-显示最后被触动的人体Motion传感器
+- **人体感应器简称配置（UI）**：通过 **设置 -> 设备与服务 -> 集成 - 已配置 -> Last Motion Sensor -> 配置**，自动扫描现有人体感应器，直接为每个传感器填写简称（留空则恢复默认名称）。
+- **多条名称拼接显示**：可自定义“显示最近触发数量”（1~10，默认 `3`）和“名称分隔符”（默认 `" · "`），同一传感器重复触发会自动置顶去重。
+- **状态防误触发**：将事件监听器修正为纯同步 `@callback`，仅在传感器状态从非 `on` 跃迁为 `on` 时记录，避免 HA 启动初始化（`None -> on`）或属性刷新（`on -> on`）造成误触发。
+- **重启状态恢复**：基于 `RestoreEntity` 持久化最近触发历史与时间戳，重启 Home Assistant 后不再重置为“尚未触发”，并兼容恢复旧版 v1.0.0 的 `source_entity`。
+- **支持人体存在/占用传感器**：默认同时监听 `motion`、`occupancy`、`presence` 三类传感器，可在配置中按需关闭。
+- **长度安全保护与资源清理**：主状态自动受 255 字符长度保护；使用 `async_on_remove` 管理监听生命周期，避免重载时内存泄漏。
 
+## 安装方式
 
-# 安装
+1. **HACS 安装**：在 HACS -> 自定义存储库（Custom Repositories）中填入 `https://github.com/buxiny/LAST_MOTION`，类型选择“集成”。
+2. **手动安装**：将 `custom_components/last_motion` 目录复制到 Home Assistant 配置目录下的 `/custom_components/` 中，然后重启 Home Assistant。
 
-1 手动安装，放入 /custom_components/ 目录
+## 配置步骤
 
-2 hacs安装 Custom Repositories 中填入：https://github.com/buxiny/LAST_MOTION
+### 方式一：UI 界面配置（推荐）
 
-# 配置
+1. 打开 Home Assistant，进入 **设置 -> 设备与服务 -> 添加集成**。
+2. 搜索并添加 **Last Motion Sensor**。
+3. 按需设置初始的显示数量、分隔符以及是否包含人在/占用传感器。
+4. 进入 **设置 -> 设备与服务 -> 集成 - 已配置**，找到 **Last Motion Sensor**，点击 **配置**。
+5. 为扫描到的各个人体感应器填写简称（例如将 `客厅小米人体感应器` 简写为 `客厅`），保存后立即生效。
 
-修改： configuration.yaml:
+### 方式二：兼容旧版 `configuration.yaml`
 
-```
+若之前已在 `configuration.yaml` 中配置过：
+
+```yaml
 sensor:
-  - platform: last_motion	# 最后被触动的人体Motion传感器
+  - platform: last_motion  # 最后被触发的人体 Motion 传感器
 ```
 
+升级到 v2.0.0 后会自动触发导入为 UI 集成（单实例去重），并保留原有实体 `unique_id` 与设备标识。导入完成后即可在 **集成 - 已配置** 界面中管理简称。
+
+## 实体属性说明
+
+| 属性名 | 说明 |
+| --- | --- |
+| `last_triggered` | 最新触发时间的 ISO 8601 字符串 |
+| `source_entity` | 最新触发传感器的 `entity_id`（兼容旧版） |
+| `device_info` | 最新触发传感器的原始名称（兼容旧版） |
+| `display_name` | 最新触发传感器的简称（未设置时为原始名称） |
+| `recent_motions` | 最近触发传感器的简称列表（按新到旧排序） |
+| `recent_history` | 包含 `entity_id`、`name`、`raw_name`、`triggered_at` 的详细历史列表 |
+| `short_names_count` | 当前已配置简称的传感器数量 |
