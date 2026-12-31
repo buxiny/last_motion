@@ -1,3 +1,5 @@
+<img src="custom_components/last_motion/brand/icon.png" width="96" alt="Last Motion Sensor" />
+
 # Last Motion Sensor（最后触感）
 
 在 Home Assistant 中实时追踪并显示最后被触发的人体感应器（Motion / Occupancy / Presence），支持在“集成 - 已配置”界面中为每个现有人体感应器设置**简称**（如 `餐`、`TV`、`廊`）。主状态始终只显示最后触发传感器的**单个简称**，既适合顶部徽章展示，也能让 `history-graph` 历史趋势图卡在较窄的色条内直接显示名称文字。
