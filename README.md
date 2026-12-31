@@ -13,7 +13,7 @@
 
 ## 安装方式
 
-1. **HACS 安装**：在 HACS -> 自定义存储库（Custom Repositories）中填入 `https://github.com/buxiny/LAST_MOTION`，类型选择“集成”。
+1. **Marketplace / HACS 安装**：在 Home Assistant Marketplace 或 HACS -> 自定义存储库（Custom Repositories）中填入 `https://github.com/buxiny/last_motion`，类型选择“集成”。
 2. **手动安装**：将 `custom_components/last_motion` 目录复制到 Home Assistant 配置目录下的 `/custom_components/` 中，然后重启 Home Assistant。
 
 ## 配置步骤
